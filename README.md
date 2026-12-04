@@ -1,6 +1,7 @@
 # To run the xPack stuff:
 
-npm install --global xpm@latest xpm install
+npm install --global xpm@latest 
+xpm install
 
 # To check the binary symlink and architecture
 

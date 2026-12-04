@@ -1,5 +1,5 @@
 TOOLCHAIN_PREFIX ?= ./xpacks/.bin/riscv-none-elf-
-LIB_DIR = ../CompSysGit/compSys-e2026/resources/tiny_riscv/
+LIB_DIR = ./
 CC      = $(TOOLCHAIN_PREFIX)gcc
 OBJCOPY = $(TOOLCHAIN_PREFIX)objcopy
 SIZE    = $(TOOLCHAIN_PREFIX)size
