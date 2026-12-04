@@ -1,59 +1,62 @@
 #include <stdint.h>
 
+#if 1
+// variant for CompSys simulator compiled with CompSys cross-compiler
+
+#include "lib.h"
+void PrintString(const char *str) { print_string(str); }
+void PrintNL() { PrintString("\n"); }
+void PrintInt(int n) {
+  char buffer[20]; // more than plenty
+  uns_to_str(buffer, n);
+  print_string(buffer);
+}
+void Exit() { terminate(-1); }
+
+#else
+
+// variant for running without simulation
+#include <stdio.h>
+#include <stdlib.h>
+void PrintNL() { printf("\n"); }
+void PrintInt(int num) { printf("%d", num); }
+void PrintString(const char *str) { printf("%s", str); }
+void Exit() { exit(-1); }
+#endif
+
 uint16_t Mem[65536];
 
 uint16_t Regs[16];
+
+// Type of function simulating an instruction
+typedef uint16_t (*sim_func)(uint16_t, uint16_t *, uint16_t *);
+
+// Installed simulator functions - one entry for each possible instruction start
+// address
+sim_func simulators[65536];
+
+// TODO: Update to 65536
+uint32_t instructions[100][6];
 
 void simulate(uint16_t *Mem, uint16_t *Regs);
 void PrintString(const char *str);
 void Exit();
 
 void init_mem(uint16_t *Mem) { // just an example. Will print fib(20). You can
-                               // put a different MiniRISC program here.
-  Mem[0] = 0xF200;
-  Mem[1] = 0x0014;
-  Mem[2] = 0xF10A;
-  Mem[3] = 0x000D;
-  Mem[4] = 0xF700;
-  Mem[5] = 0x000B;
-  Mem[6] = 0xA000;
-  Mem[7] = 0xF700;
-  Mem[8] = 0x000C;
-  Mem[9] = 0xA000;
-  Mem[10] = 0xF700;
-  Mem[11] = 0x000A;
-  Mem[12] = 0xA000;
-  Mem[13] = 0xF300;
-  Mem[14] = 0x0002;
-  Mem[15] = 0xE223;
-  Mem[16] = 0x002A;
-  Mem[17] = 0xFFF1;
-  Mem[18] = 0x0003;
-  Mem[19] = 0xF1F9;
-  Mem[20] = 0x0000;
-  Mem[21] = 0xF2F9;
-  Mem[22] = 0x0001;
-  Mem[23] = 0xF221;
-  Mem[24] = 0x0001;
-  Mem[25] = 0xF10A;
-  Mem[26] = 0x000D;
-  Mem[27] = 0xF2F9;
-  Mem[28] = 0x0002;
-  Mem[29] = 0xF2F8;
-  Mem[30] = 0x0001;
-  Mem[31] = 0xF221;
-  Mem[32] = 0x0002;
-  Mem[33] = 0xF10A;
-  Mem[34] = 0x000D;
-  Mem[35] = 0xF3F8;
-  Mem[36] = 0x0002;
-  Mem[37] = 0x0223;
-  Mem[38] = 0xF1F8;
-  Mem[39] = 0x0000;
-  Mem[40] = 0xFFF0;
-  Mem[41] = 0x0003;
-  Mem[42] = 0xF01A;
-  Mem[43] = 0x0000;
+
+  Mem[0] = 0xF700; // add immediate to register 7 (sys call type)
+  Mem[1] = 0x000B; // add 11 (print int)
+
+  Mem[2] = 0xF300; // add immediate to register 3 (temp)
+  Mem[3] = 0x000B; // add 11
+  Mem[4] = 0xF400; // add immediate to register 4 (temp)
+  Mem[5] = 0x0004; // add 4
+  Mem[6] = 0x0234; // r2 = r3 + r4
+  Mem[7] = 0xA000; // system call (print Int)
+
+  Mem[8] = 0xF700;  // add immediate to register 7 (sys call type)
+  Mem[9] = 0x000C;  // add 12 (new line)
+  Mem[10] = 0xA000; // system call (newline)
 }
 
 void init_regs(uint16_t *Regs) {
@@ -74,6 +77,127 @@ void main() {
 void syscall();
 int eval_condition(int condition, uint16_t x, uint16_t y);
 
+void add(int a, int b, int d, uint16_t PC) {
+  // start by assembling load and store instructions:
+  // we dont have to spread the immediates because the first 5 bytes of I & S
+  // type are always continous
+  uint32_t load_a = 0x00061583;  // load register into a1
+  uint32_t load_b = 0x00061683;  // load register into a3
+  uint32_t store_d = 0x00B61023; // write a1 to *regs with unknown offset
+
+  // load arguments (uint16_t takes two bytes)
+  instructions[PC][0] = (a * 2 << 20) | load_a; // lh a1, a(a2)
+  instructions[PC][1] = (b * 2 << 20) | load_b; // lh a3, b(a2)
+  // Increment PC
+  instructions[PC][2] = 0x00150513; // addi a0, a0, 1
+  // perform addtion
+  instructions[PC][3] = 0x00d585b3; // add a1, a1, a3
+  // store result and return
+  instructions[PC][4] = (d * 2 << 7) | store_d; // sh a1, d(a2)
+  instructions[PC][5] = 0x00008067;             // jalr zero, 0(ra)
+}
+
+uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
+
+  uint16_t IR = Mem[PC];
+  uint16_t d = 0xF & (IR >> 8);
+  uint16_t a = 0xF & (IR >> 4);
+  uint16_t b = 0xF & IR;
+  uint16_t c = d;
+  uint16_t NextPC = PC + 1;
+  switch (IR >> 12) {
+  case 0:
+    add(a, b, d, PC);
+    simulators[PC] = (sim_func)instructions[PC];
+    (*simulators[PC])(PC, Mem, Regs);
+    // Regs[d] = Regs[a] + Regs[b];
+    break;
+  case 1:
+    Regs[d] = Regs[a] - Regs[b];
+    break;
+  case 2:
+    Regs[d] = Regs[a] & Regs[b];
+    break;
+  case 3:
+    Regs[d] = Regs[a] | Regs[b];
+    break;
+  case 4:
+    Regs[d] = Regs[a] ^ Regs[b];
+    break;
+  case 5:
+    Regs[d] = Regs[a] << Regs[b];
+    break;
+  case 6:
+    Regs[d] = ((int16_t)Regs[a]) >> Regs[b];
+    break;
+  case 7:
+    Regs[d] = Regs[a] >> Regs[b];
+    break;
+  case 8:
+    Regs[d] = Mem[Regs[a] + Regs[b]];
+    break;
+  case 9:
+    Mem[Regs[a] + Regs[b]] = Regs[d];
+    break;
+  case 0xA:
+    syscall();
+  case 0xB:
+  case 0xC:
+    break;
+  case 0xD:
+    break; // nop
+  case 0xE:
+    NextPC = PC + 2;
+    if (eval_condition(c, Regs[a], Regs[b])) {
+      uint16_t IR2 = Mem[PC + 1];
+      NextPC = IR2;
+    }
+    break;
+  case 0xF: {
+    uint16_t IR2 = Mem[PC + 1];
+    NextPC = PC + 2;
+    switch (b) {
+    case 0:
+      Regs[d] = Regs[a] + IR2;
+      break;
+    case 1:
+      Regs[d] = Regs[a] - IR2;
+      break;
+    case 2:
+      Regs[d] = Regs[a] & IR2;
+      break;
+    case 3:
+      Regs[d] = Regs[a] | IR2;
+      break;
+    case 4:
+      Regs[d] = Regs[a] ^ IR2;
+      break;
+    case 5:
+      Regs[d] = Regs[a] << IR2;
+      break;
+    case 6:
+      Regs[d] = ((int16_t)Regs[a]) >> IR2;
+      break;
+    case 7:
+      Regs[d] = Regs[a] >> IR2;
+      break;
+    case 8:
+      Regs[d] = Mem[Regs[a] + IR2];
+      break;
+    case 9:
+      Mem[Regs[a] + IR2] = Regs[d];
+      break;
+    case 0xA:
+      if (d)
+        Regs[d] = NextPC;
+      NextPC = Regs[a] + IR2;
+      break;
+    }
+  }
+  }
+  Regs[0] = 0; // r0 is always zero!
+  return NextPC;
+}
 // Called one insn at a time to simulate it.
 uint16_t simulate_insn(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
 
@@ -194,13 +318,6 @@ int eval_condition(int condition, uint16_t x, uint16_t y) {
   return 0;
 }
 
-// Type of function simulating an instruction
-typedef uint16_t (*sim_func)(uint16_t, uint16_t *, uint16_t *);
-
-// Installed simulator functions - one entry for each possible instruction start
-// address
-sim_func simulators[65536];
-
 // Simulator main loop
 
 int initialization_limit = 0;
@@ -209,37 +326,15 @@ void simulate(uint16_t *Mem, uint16_t *Regs) {
   do {
     // initialize any needed part of the 'simulators' table
     while (initialization_limit <= PC) {
-      simulators[initialization_limit++] = &simulate_insn;
+      simulators[initialization_limit++] = &translator;
     }
     PC = (*simulators[PC])(PC, Mem, Regs);
+    // PrintInt(PC);
+    // PrintNL();
   } while (PC); // jumping to 0 terminates...
 }
 
 //-------- Syscalls ------------
-
-#if 1
-// variant for CompSys simulator compiled with CompSys cross-compiler
-
-#include "lib.h"
-void PrintString(const char *str) { print_string(str); }
-void PrintNL() { PrintString("\n"); }
-void PrintInt(int n) {
-  char buffer[20]; // more than plenty
-  uns_to_str(buffer, n);
-  print_string(buffer);
-}
-void Exit() { terminate(-1); }
-
-#else
-
-// variant for running without simulation
-#include <stdio.h>
-#include <stdlib.h>
-void PrintNL() { printf("\n"); }
-void PrintInt(int num) { printf("%d", num); }
-void PrintString(const char *str) { printf("%s", str); }
-void Exit() { exit(-1); }
-#endif
 
 void syscall() {
   switch (Regs[7]) {

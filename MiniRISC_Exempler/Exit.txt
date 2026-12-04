@@ -1,0 +1,3 @@
+  Mem[0] = 0xF700; // add immediate to register 8
+  Mem[1] = 0x000A; // add 10
+  Mem[2] = 0xA000; // system call (Exit)
