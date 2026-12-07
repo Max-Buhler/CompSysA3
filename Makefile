@@ -9,3 +9,7 @@ CFLAGS += -I$(LIB_DIR)
 
 interpreter: interpreter.c $(LIB_DIR)/lib.c $(LIB_DIR)/lib.h
 	$(CC) $(CFLAGS) -I$(LIB_DIR) interpreter.c $(LIB_DIR)/lib.c -o interpreter.elf
+
+.PHONY: run
+run: interpreter
+	$(shell cat path.txt) interpreter.elf
