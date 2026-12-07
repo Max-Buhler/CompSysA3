@@ -109,7 +109,7 @@ void syscall();
 int eval_condition(int condition, uint16_t x, uint16_t y);
 
 // 0dab - 8dab
-void dab(int a, int b, int d, uint16_t PC, int opcode) {
+uint32_t *dab(int a, int b, int d, uint16_t PC, int opcode) {
   // start by assembling load and store instructions:
   // we dont have to spread the immediates because the first 5 bytes of I & S
   // type are always continous
@@ -149,6 +149,8 @@ void dab(int a, int b, int d, uint16_t PC, int opcode) {
   // store result and return
   instructions[PC][4] = (d * 2 << 7) | store_d; // sh a1, d(a2)
   instructions[PC][5] = 0x00008067;             // jalr zero, 0(ra)
+
+  return instructions[PC];
 }
 
 uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
@@ -161,8 +163,7 @@ uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
   uint16_t NextPC = PC + 1;
   switch (IR >> 12) {
   case 0:
-    dab(a, b, d, PC, IR >> 12);
-    simulators[PC] = (sim_func)instructions[PC];
+    simulators[PC] = (sim_func)dab(a, b, d, PC, IR >> 12);
     (*simulators[PC])(PC, Mem, Regs);
     break;
   case 1:
