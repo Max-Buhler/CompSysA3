@@ -36,7 +36,7 @@ typedef uint16_t (*sim_func)(uint16_t, uint16_t *, uint16_t *);
 sim_func simulators[65536];
 
 // TODO: Update to 65536
-uint32_t instructions[100][6];
+uint32_t instructions[65536][8];
 
 void simulate(uint16_t *Mem, uint16_t *Regs);
 void PrintString(const char *str);
@@ -44,19 +44,50 @@ void Exit();
 
 void init_mem(uint16_t *Mem) { // just an example. Will print fib(20). You can
 
-  Mem[0] = 0xF700; // add immediate to register 7 (sys call type)
-  Mem[1] = 0x000B; // add 11 (print int)
-
-  Mem[2] = 0xF300; // add immediate to register 3 (temp)
-  Mem[3] = 0x000B; // add 11
-  Mem[4] = 0xF400; // add immediate to register 4 (temp)
-  Mem[5] = 0x0004; // add 4
-  Mem[6] = 0x0234; // r2 = r3 + r4
-  Mem[7] = 0xA000; // system call (print Int)
-
-  Mem[8] = 0xF700;  // add immediate to register 7 (sys call type)
-  Mem[9] = 0x000C;  // add 12 (new line)
-  Mem[10] = 0xA000; // system call (newline)
+  Mem[0] = 0xF200;
+  Mem[1] = 0x0014;
+  Mem[2] = 0xF10A;
+  Mem[3] = 0x000D;
+  Mem[4] = 0xF700;
+  Mem[5] = 0x000B;
+  Mem[6] = 0xA000;
+  Mem[7] = 0xF700;
+  Mem[8] = 0x000C;
+  Mem[9] = 0xA000;
+  Mem[10] = 0xF700;
+  Mem[11] = 0x000A;
+  Mem[12] = 0xA000;
+  Mem[13] = 0xF300;
+  Mem[14] = 0x0002;
+  Mem[15] = 0xE223;
+  Mem[16] = 0x002A;
+  Mem[17] = 0xFFF1;
+  Mem[18] = 0x0003;
+  Mem[19] = 0xF1F9;
+  Mem[20] = 0x0000;
+  Mem[21] = 0xF2F9;
+  Mem[22] = 0x0001;
+  Mem[23] = 0xF221;
+  Mem[24] = 0x0001;
+  Mem[25] = 0xF10A;
+  Mem[26] = 0x000D;
+  Mem[27] = 0xF2F9;
+  Mem[28] = 0x0002;
+  Mem[29] = 0xF2F8;
+  Mem[30] = 0x0001;
+  Mem[31] = 0xF221;
+  Mem[32] = 0x0002;
+  Mem[33] = 0xF10A;
+  Mem[34] = 0x000D;
+  Mem[35] = 0xF3F8;
+  Mem[36] = 0x0002;
+  Mem[37] = 0x0223;
+  Mem[38] = 0xF1F8;
+  Mem[39] = 0x0000;
+  Mem[40] = 0xFFF0;
+  Mem[41] = 0x0003;
+  Mem[42] = 0xF01A;
+  Mem[43] = 0x0000;
 }
 
 void init_regs(uint16_t *Regs) {
@@ -110,7 +141,6 @@ uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
     add(a, b, d, PC);
     simulators[PC] = (sim_func)instructions[PC];
     (*simulators[PC])(PC, Mem, Regs);
-    // Regs[d] = Regs[a] + Regs[b];
     break;
   case 1:
     Regs[d] = Regs[a] - Regs[b];

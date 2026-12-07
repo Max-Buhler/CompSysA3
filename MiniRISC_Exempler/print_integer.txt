@@ -1,9 +1,0 @@
-
-  Mem[0] = 0xF700; // add immediate to register 8 (sys call type)
-  Mem[1] = 0x000B; // add 11 (print int)
-  Mem[2] = 0xF200; // add immediate to register 3 (to be printed)
-  Mem[3] = 0x0007; // add 7
-  Mem[4] = 0xA000; // system call (print)
-  Mem[5] = 0xF700; // add immediate to register 8 (sys call type)
-  Mem[6] = 0x000C; // add 12 (new line)
-  Mem[7] = 0xA000; // system call (newline)
