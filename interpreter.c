@@ -129,20 +129,28 @@ uint32_t *dab(int a, int b, int d, uint16_t PC, int opcode) {
       instructions[PC][3] = 0x00d585b3; // add a1, a1, a3
       break;
     case 1:
+      instructions[PC][3] = 0x40d585b3; // sub a1, a1, a3
       break;
     case 2:
+      instructions[PC][3] = 0x00d5f5b3; // and a1, a1, a3
       break;
     case 3:
+      instructions[PC][3] = 0x00d5e5b3; // or a1, a1, a3
       break;
     case 4:
+      instructions[PC][3] = 0x00d5c5b3; // xor a1, a1, a3
       break;
     case 5:
+      instructions[PC][3] = 0x00d595b3; // sll a1, a1, a3
       break;
     case 6:
+      instructions[PC][3] = 0x40d5d5b3; // sra a1, a1, a3
       break;
     case 7:
+      instructions[PC][3] = 0x00d5d5b3; // srl a1, a1, a3
       break;
     case 8:
+      ////
       break;
   }
 
