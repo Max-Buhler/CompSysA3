@@ -1,4 +1,5 @@
 #include <stdint.h>
+#define MAGIC_INSTRUCTION_SIZE_LIMIT_NUMBER_SHOUTOUT_LASSE 10
 
 #if 1
 // variant for CompSys simulator compiled with CompSys cross-compiler
@@ -36,7 +37,7 @@ typedef uint16_t (*sim_func)(uint16_t, uint16_t *, uint16_t *);
 sim_func simulators[65536];
 
 // TODO: Update to 65536
-uint32_t instructions[65536][8];
+uint32_t instructions[65536][MAGIC_INSTRUCTION_SIZE_LIMIT_NUMBER_SHOUTOUT_LASSE];
 
 void simulate(uint16_t *Mem, uint16_t *Regs);
 void PrintString(const char *str);
@@ -77,8 +78,8 @@ void main() {
 void syscall();
 int eval_condition(int condition, uint16_t x, uint16_t y);
 
-// 0dab - 8dab
-uint32_t *dab(int a, int b, int d, uint16_t PC, int opcode) {
+// 0dab - 4dab
+uint32_t *dab04(int a, int b, int d, uint16_t PC, int opcode) {
   // start by assembling load and store instructions:
   // we dont have to spread the immediates because the first 5 bytes of I & S
   // type are always continous
@@ -94,25 +95,21 @@ uint32_t *dab(int a, int b, int d, uint16_t PC, int opcode) {
 
   // perform addtion
   switch (opcode) {
-  case 0:
-    instructions[PC][3] = 0x00d585b3; // add a1, a1, a3
-    break;
-  case 1:
-    break;
-  case 2:
-    break;
-  case 3:
-    break;
-  case 4:
-    break;
-  case 5:
-    break;
-  case 6:
-    break;
-  case 7:
-    break;
-  case 8:
-    break;
+    case 0:
+      instructions[PC][3] = 0x00d585b3; // add a1, a1, a3
+      break;
+    case 1:
+      instructions[PC][3] = 0x40d585b3; // sub a1, a1, a3
+      break;
+    case 2:
+      instructions[PC][3] = 0x00d5f5b3; // and a1, a1, a3
+      break;
+    case 3:
+      instructions[PC][3] = 0x00d5e5b3; // or a1, a1, a3
+      break;
+    case 4:
+      instructions[PC][3] = 0x00d5c5b3; // xor a1, a1, a3
+      break;
   }
 
   // store result and return
@@ -122,28 +119,68 @@ uint32_t *dab(int a, int b, int d, uint16_t PC, int opcode) {
   return instructions[PC];
 }
 
-uint32_t *FdA(int a, uint16_t i, int d, uint16_t PC, int opcode) {
-  uint16_t i_mask = 0x0FFF;
-  uint16_t i_upper = i >> 12;
-  uint16_t i_lower = (i & i_mask);
-
-  // load argument (uint16_t takes two bytes)
+// 5dab - 7dab
+uint32_t *dab57(int a, int b, int d, uint16_t PC, int opcode) {
+  
+  // load arguments (uint16_t takes two bytes)
   instructions[PC][0] = (a * 2 << 20) | 0x00061583; // lh a1, a(a2)
+  instructions[PC][1] = (b * 2 << 20) | 0x00065683; // lhu a3, b(a2)
 
   // Increment PC
-  instructions[PC][1] = 0x00250513; // addi a0, a0, 2
+  instructions[PC][2] = 0x00150513; // addi a0, a0, 1
 
+  // perform addtion
   switch (opcode) {
-  case 0:
-    instructions[PC][2] = (i_upper << 12) | 0x000006b7; // lui a3, i_upper
-    instructions[PC][3] = (i_lower << 20) | 0x00068693; // addi a3, a3, i_lower
-    instructions[PC][4] = 0x00d585b3;                   // add a1, a1, a3
-    break;
+    case 5:
+      instructions[PC][3] = 0x00d595b3; // sll a1, a1, a3
+      break;
+    case 6:
+      instructions[PC][3] = 0x40d5d5b3; // sra a1, a1, a3
+      break;
+    case 7:
+      // use lhu instead of lh
+      instructions[PC][0] = (a * 2 << 20) | 0x00065583; // lhu a1, a(a2)
+      instructions[PC][3] = 0x00d5d5b3; // srl a1, a1, a3
+      break;
   }
 
-  instructions[PC][5] = (d * 2 << 7) | 0x00B61023; // sh a1, d(a2)
-  instructions[PC][6] = 0x00008067;                // jalr zero, 0(ra)
+  // store result and return
+  instructions[PC][4] = (d * 2 << 7) | 0x00B61023; // sh a1, d(a2)
+  instructions[PC][5] = 0x00008067;             // jalr zero, 0(ra)
 
+  return instructions[PC];
+}
+
+// 8dab - 9dab
+uint32_t *dab89(int a, int b, int d, uint16_t PC, int opcode) {
+  // Increment PC
+  instructions[PC][0] = 0x00150513; // addi a0, a0, 1
+
+  // perform addtion
+  switch (opcode) {
+    case 8:
+      instructions[PC][1] = (a * 2 << 20) | 0x00065683; // lhu a3, a(a2)
+      instructions[PC][2] = (b * 2 << 20) | 0x00065703; // lhu a4, b(a2)
+      instructions[PC][3] = 0x00169693; // slli a3, a3, 1 (a3 *= 2)
+      instructions[PC][4] = 0x00d585b3; // add a1, a1, a3 (a1 += a3)
+      instructions[PC][5] = 0x00171713; // slli a4, a4, 1 (a4 *= 2)
+      instructions[PC][6] = 0x00e585b3; // add a1, a1, a4 (a1 += a4)
+      instructions[PC][7] = 0x00059583; // lh a1, 0(a1)
+      instructions[PC][8] = (d * 2 << 7) | 0x00B61023; // sh a1, d(a2)
+      break;
+    case 9:
+      instructions[PC][1] = (a * 2 << 20) | 0x00065683; // lhu a3, a(a2)
+      instructions[PC][2] = (b * 2 << 20) | 0x00065703; // lhu a4, b(a2)
+      instructions[PC][3] = (d * 2 << 20) | 0x00061603; // lh a2, d(a2)
+      instructions[PC][4] = 0x00169693; // slli a3, a3, 1
+      instructions[PC][5] = 0x00d585b3; // add a1, a1, a3
+      instructions[PC][6] = 0x00171713; // slli a4, a4, 1
+      instructions[PC][7] = 0x00e585b3; // add a1, a1, a4
+      instructions[PC][8] = 0x00c59023; // sh a2, 0(a1)
+      break;
+  }
+
+  instructions[PC][9] = 0x00008067;             // jalr zero, 0(ra)
   return instructions[PC];
 }
 
@@ -156,36 +193,45 @@ uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
   uint16_t c = d;
   uint16_t NextPC = PC + 1;
   switch (IR >> 12) {
-  case 0:
-    simulators[PC] = (sim_func)dab(a, b, d, PC, IR >> 12);
+  case (0):
+    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
     (*simulators[PC])(PC, Mem, Regs);
     break;
   case 1:
-    Regs[d] = Regs[a] - Regs[b];
+    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 2:
-    Regs[d] = Regs[a] & Regs[b];
+    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 3:
-    Regs[d] = Regs[a] | Regs[b];
+    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 4:
-    Regs[d] = Regs[a] ^ Regs[b];
+    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 5:
-    Regs[d] = Regs[a] << Regs[b];
+    simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 6:
-    Regs[d] = ((int16_t)Regs[a]) >> Regs[b];
+    simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 7:
-    Regs[d] = Regs[a] >> Regs[b];
+    simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 8:
-    Regs[d] = Mem[Regs[a] + Regs[b]];
+    simulators[PC] = (sim_func)dab89(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 9:
-    Mem[Regs[a] + Regs[b]] = Regs[d];
+    simulators[PC] = (sim_func)dab89(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 0xA:
     syscall();
