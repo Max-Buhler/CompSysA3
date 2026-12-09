@@ -44,50 +44,19 @@ void Exit();
 
 void init_mem(uint16_t *Mem) { // just an example. Will print fib(20). You can
 
-  Mem[0] = 0xF200;
-  Mem[1] = 0x0014;
-  Mem[2] = 0xF10A;
-  Mem[3] = 0x000D;
-  Mem[4] = 0xF700;
-  Mem[5] = 0x000B;
-  Mem[6] = 0xA000;
-  Mem[7] = 0xF700;
-  Mem[8] = 0x000C;
-  Mem[9] = 0xA000;
-  Mem[10] = 0xF700;
-  Mem[11] = 0x000A;
-  Mem[12] = 0xA000;
-  Mem[13] = 0xF300;
-  Mem[14] = 0x0002;
-  Mem[15] = 0xE223;
-  Mem[16] = 0x002A;
-  Mem[17] = 0xFFF1;
-  Mem[18] = 0x0003;
-  Mem[19] = 0xF1F9;
-  Mem[20] = 0x0000;
-  Mem[21] = 0xF2F9;
-  Mem[22] = 0x0001;
-  Mem[23] = 0xF221;
-  Mem[24] = 0x0001;
-  Mem[25] = 0xF10A;
-  Mem[26] = 0x000D;
-  Mem[27] = 0xF2F9;
-  Mem[28] = 0x0002;
-  Mem[29] = 0xF2F8;
-  Mem[30] = 0x0001;
-  Mem[31] = 0xF221;
-  Mem[32] = 0x0002;
-  Mem[33] = 0xF10A;
-  Mem[34] = 0x000D;
-  Mem[35] = 0xF3F8;
-  Mem[36] = 0x0002;
-  Mem[37] = 0x0223;
-  Mem[38] = 0xF1F8;
-  Mem[39] = 0x0000;
-  Mem[40] = 0xFFF0;
-  Mem[41] = 0x0003;
-  Mem[42] = 0xF01A;
-  Mem[43] = 0x0000;
+  Mem[0] = 0xF700; // add immediate to register 7 (sys call type)
+  Mem[1] = 0x000B; // add 11 (print int)
+
+  Mem[2] = 0xF300; // add immediate to register 3 (temp)
+  Mem[3] = 0x000B; // add 11
+  Mem[4] = 0xF400; // add immediate to register 4 (temp)
+  Mem[5] = 0x0004; // add 4
+  Mem[6] = 0x0234; // r2 = r3 + r4
+  Mem[7] = 0xA000; // system call (print Int)
+
+  Mem[8] = 0xF700;  // add immediate to register 7 (sys call type)
+  Mem[9] = 0x000C;  // add 12 (new line)
+  Mem[10] = 0xA000; // system call (newline)
 }
 
 void init_regs(uint16_t *Regs) {
@@ -125,30 +94,55 @@ uint32_t *dab(int a, int b, int d, uint16_t PC, int opcode) {
 
   // perform addtion
   switch (opcode) {
-    case 0:
-      instructions[PC][3] = 0x00d585b3; // add a1, a1, a3
-      break;
-    case 1:
-      break;
-    case 2:
-      break;
-    case 3:
-      break;
-    case 4:
-      break;
-    case 5:
-      break;
-    case 6:
-      break;
-    case 7:
-      break;
-    case 8:
-      break;
+  case 0:
+    instructions[PC][3] = 0x00d585b3; // add a1, a1, a3
+    break;
+  case 1:
+    break;
+  case 2:
+    break;
+  case 3:
+    break;
+  case 4:
+    break;
+  case 5:
+    break;
+  case 6:
+    break;
+  case 7:
+    break;
+  case 8:
+    break;
   }
 
   // store result and return
   instructions[PC][4] = (d * 2 << 7) | store_d; // sh a1, d(a2)
   instructions[PC][5] = 0x00008067;             // jalr zero, 0(ra)
+
+  return instructions[PC];
+}
+
+uint32_t *FdA(int a, uint16_t i, int d, uint16_t PC, int opcode) {
+  uint16_t i_mask = 0x0FFF;
+  uint16_t i_upper = i >> 12;
+  uint16_t i_lower = (i & i_mask);
+
+  // load argument (uint16_t takes two bytes)
+  instructions[PC][0] = (a * 2 << 20) | 0x00061583; // lh a1, a(a2)
+
+  // Increment PC
+  instructions[PC][1] = 0x00250513; // addi a0, a0, 2
+
+  switch (opcode) {
+  case 0:
+    instructions[PC][2] = (i_upper << 12) | 0x000006b7; // lui a3, i_upper
+    instructions[PC][3] = (i_lower << 20) | 0x00068693; // addi a3, a3, i_lower
+    instructions[PC][4] = 0x00d585b3;                   // add a1, a1, a3
+    break;
+  }
+
+  instructions[PC][5] = (d * 2 << 7) | 0x00B61023; // sh a1, d(a2)
+  instructions[PC][6] = 0x00008067;                // jalr zero, 0(ra)
 
   return instructions[PC];
 }
@@ -212,7 +206,9 @@ uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
     NextPC = PC + 2;
     switch (b) {
     case 0:
-      Regs[d] = Regs[a] + IR2;
+      // Regs[d] = Regs[a] + IR2;
+      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 1:
       Regs[d] = Regs[a] - IR2;
