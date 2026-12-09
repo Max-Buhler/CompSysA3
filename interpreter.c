@@ -150,39 +150,32 @@ uint32_t *dab04(int a, int b, int d, uint16_t PC, int opcode) {
 }
 
 // 5dab - 7dab
-// TODO:
 uint32_t *dab57(int a, int b, int d, uint16_t PC, int opcode) {
-  // start by assembling load and store instructions:
-  // we dont have to spread the immediates because the first 5 bytes of I & S
-  // type are always continous
-  uint32_t load_a = 0x00061583;  // load *regs with unknown offset into a1
-  uint32_t load_b = 0x00061683;  // load *regs with unknown offset into a3
-  uint32_t store_d = 0x00B61023; // write a1 to *regs with unknown offset
-
+  
   // load arguments (uint16_t takes two bytes)
-  instructions[PC][0] = (a * 2 << 20) | load_a; // lh a1, a(a2)
-  instructions[PC][1] = (b * 2 << 20) | load_b; // lh a3, b(a2)
+  instructions[PC][0] = (a * 2 << 20) | 0x00061583; // lh a1, a(a2)
+  instructions[PC][1] = (b * 2 << 20) | 0x00065683; // lhu a3, b(a2)
+
   // Increment PC
   instructions[PC][2] = 0x00150513; // addi a0, a0, 1
 
   // perform addtion
   switch (opcode) {
     case 5:
-      // TODO: lhu b
       instructions[PC][3] = 0x00d595b3; // sll a1, a1, a3
       break;
     case 6:
-      // TODO: lhu b
       instructions[PC][3] = 0x40d5d5b3; // sra a1, a1, a3
       break;
     case 7:
-      // TODO: lhu a,b
+      // use lhu instead of lh
+      instructions[PC][0] = (a * 2 << 20) | 0x00065583; // lhu a1, a(a2)
       instructions[PC][3] = 0x00d5d5b3; // srl a1, a1, a3
       break;
   }
 
   // store result and return
-  instructions[PC][4] = (d * 2 << 7) | store_d; // sh a1, d(a2)
+  instructions[PC][4] = (d * 2 << 7) | 0x00B61023; // sh a1, d(a2)
   instructions[PC][5] = 0x00008067;             // jalr zero, 0(ra)
 
   return instructions[PC];
@@ -232,7 +225,7 @@ uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
   uint16_t c = d;
   uint16_t NextPC = PC + 1;
   switch (IR >> 12) {
-  case 0:
+  case (0):
     simulators[PC] = (sim_func)dab(a, b, d, PC, IR >> 12);
     (*simulators[PC])(PC, Mem, Regs);
     break;
