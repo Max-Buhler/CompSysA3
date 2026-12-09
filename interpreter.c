@@ -1,5 +1,5 @@
 #include <stdint.h>
-const int MAGIC_INSTRUCTION_SIZE_LIMIT_NUMBER_SHOUTOUT_LASSE = 10;
+#define MAGIC_INSTRUCTION_SIZE_LIMIT_NUMBER_SHOUTOUT_LASSE 10
 
 #if 1
 // variant for CompSys simulator compiled with CompSys cross-compiler
@@ -225,35 +225,44 @@ uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
   uint16_t NextPC = PC + 1;
   switch (IR >> 12) {
   case (0):
-    simulators[PC] = (sim_func)dab(a, b, d, PC, IR >> 12);
+    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
     (*simulators[PC])(PC, Mem, Regs);
     break;
   case 1:
-    Regs[d] = Regs[a] - Regs[b];
+    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 2:
-    Regs[d] = Regs[a] & Regs[b];
+    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 3:
-    Regs[d] = Regs[a] | Regs[b];
+    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 4:
-    Regs[d] = Regs[a] ^ Regs[b];
+    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 5:
-    Regs[d] = Regs[a] << Regs[b];
+    simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 6:
-    Regs[d] = ((int16_t)Regs[a]) >> Regs[b];
+    simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 7:
-    Regs[d] = Regs[a] >> Regs[b];
+    simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 8:
-    Regs[d] = Mem[Regs[a] + Regs[b]];
+    simulators[PC] = (sim_func)dab89(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 9:
-    Mem[Regs[a] + Regs[b]] = Regs[d];
+    simulators[PC] = (sim_func)dab89(a, b, d, PC, IR >> 12);
+    (*simulators[PC])(PC, Mem, Regs);
     break;
   case 0xA:
     syscall();
