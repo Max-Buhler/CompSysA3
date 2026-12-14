@@ -333,19 +333,24 @@ uint32_t *FdAA(int a, uint16_t i, int d, uint16_t PC, int opcode) {
   uint16_t i_upper = (i + 0x800) >> 12;
   uint16_t i_lower = (i & i_mask);
 
-  // load argument (uint16_t takes two bytes)
-  instructions[PC][0] = (a * 2 << 20) | 0x00061583; // lh a1, a(a2)
+  // load argument (uint16_t takes two bytes). If d == a (and d != r0) the
+  // reference writes nextPC to r[d] before reading r[a], so the jump base is
+  // nextPC itself.
+  if (d == a)
+    instructions[PC][0] = 0x00250593;               // addi a1, a0, 2
+  else
+    instructions[PC][0] = (a * 2 << 20) | 0x00061583; // lh a1, a(a2)
 
   instructions[PC][1] = (i_upper << 12) | 0x000006b7; // lui a3, i_upper
   instructions[PC][2] = (i_lower << 20) | 0x00068693; // addi a3, a3, i_lower
 
   // calculate value of NextPC
   instructions[PC][3] = 0x00d585b3; // add a1, a1, a3
-  instructions[PC][4] = 0x00250693; //  addi a3, a0, 2
-  instructions[PC][5] = 0x00058513; //  addi a0, a1, 0
-  // Store next PC and return
-  instructions[PC][6] = (d * 2 << 7) | 0x00d61023; // sh a1, d(a2)
-  instructions[PC][7] = 0x00008067;                // jalr zero, 0(ra)
+  instructions[PC][4] = 0x00250713; // addi a4, a0, 2 (link value)
+  instructions[PC][5] = 0x00058513; // addi a0, a1, 0
+  // Store link value (not for r0, which must stay 0) and return
+  instructions[PC][6] = (d * 2 << 7) | 0x00e61023; // sh a4, d(a2)
+  instructions[PC][7] = 0x00008067; // jalr zero, 0(ra)
   return instructions[PC];
 }
 
@@ -354,14 +359,20 @@ uint32_t *RISCsyscall(void *syscallptr, uint16_t PC) {
   uint32_t i_mask = 0x00000FFF;
   uint32_t i_upper = (addr + 0x800) >> 12;
   uint32_t i_lower = (addr & i_mask);
-  // Increment PC
-  instructions[PC][0] = 0x00150513; // addi a0, a0, 1
+  // The C function syscall() clobbers ra and a0, so save both on the stack.
+  instructions[PC][0] = 0xff010113; // addi sp, sp, -16
+  instructions[PC][1] = 0x00112623; // sw ra, 12(sp)
+  instructions[PC][2] = 0x00150513; // addi a0, a0, 1 (increment PC)
+  instructions[PC][3] = 0x00a12423; // sw a0, 8(sp)
 
-  instructions[PC][1] = (i_upper << 12) | 0x000006b7; // lui a3, i_upper
-  instructions[PC][2] = (i_lower << 20) | 0x00068693; // addi a3, a3, i_lower
-  instructions[PC][3] = 0x000680e7;                   // jalr ra, 0(a3)
+  instructions[PC][4] = (i_upper << 12) | 0x000006b7; // lui a3, i_upper
+  instructions[PC][5] = (i_lower << 20) | 0x00068693; // addi a3, a3, i_lower
+  instructions[PC][6] = 0x000680e7;                   // jalr ra, 0(a3)
 
-  instructions[PC][4] = 0x00008067; // jalr zero, 0(ra)
+  instructions[PC][7] = 0x00812503; // lw a0, 8(sp)
+  instructions[PC][8] = 0x00c12083; // lw ra, 12(sp)
+  instructions[PC][9] = 0x01010113; // addi sp, sp, 16
+  instructions[PC][10] = 0x00008067; // jalr zero, 0(ra)
 
   return instructions[PC];
 }
@@ -404,7 +415,6 @@ uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
   } else {
     simulators[PC] = (sim_func)nop(PC);
   }
-  Regs[0] = 0; // r0 is always zero!
   return (*simulators[PC])(PC, Mem, Regs);
 }
 // Called one insn at a time to simulate it.
@@ -538,6 +548,7 @@ void simulate(uint16_t *Mem, uint16_t *Regs) {
       simulators[initialization_limit++] = &translator;
     }
     PC = (*simulators[PC])(PC, Mem, Regs);
+    Regs[0] = 0; // r0 is always zero!
     // PrintInt(PC);
     // PrintNL();
   } while (PC); // jumping to 0 terminates...
