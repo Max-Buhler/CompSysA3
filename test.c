@@ -288,6 +288,10 @@ int main() {
             PrintString(" i="); PrintInt(imm); PrintString(" pass="); PrintInt(pass);
             PrintString(" next pc got "); PrintInt(gn); PrintString(" exp "); PrintInt(rn); PrintNL();
             print_reg_diff();
+            for (int i=0;i<0x8000;i++) if (Mem[i]!=RefMem[i]) {
+              PrintString("  mem["); PrintInt(i); PrintString("] got "); PrintInt(Mem[i]);
+              PrintString(" exp "); PrintInt(RefMem[i]); PrintNL(); break;
+            }
           }
         }
       }
