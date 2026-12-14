@@ -36,7 +36,6 @@ typedef uint16_t (*sim_func)(uint16_t, uint16_t *, uint16_t *);
 // address
 sim_func simulators[65536];
 
-// TODO: Update to 65536
 uint32_t instructions[65536]
                      [MAGIC_INSTRUCTION_SIZE_LIMIT_NUMBER_SHOUTOUT_LASSE];
 
@@ -277,41 +276,41 @@ uint32_t *FdA89(int a, uint16_t i, int d, uint16_t PC, int opcode) {
 
 uint32_t *Ecab(int a, uint16_t i, int d, uint16_t PC, int c) {
   uint16_t i_mask = 0x0FFF;
-  // addi reads the 12-bit immediate as signed (two's complement), so when bit 11 of i is set it
-  // subtracts 0x1000 too much; therefore we add 0x800 to i, so if bit 11 is set, 
-  // it will overflow to bit 12, and it will even out.
+  // addi reads the 12-bit immediate as signed (two's complement), so when bit
+  // 11 of i is set it subtracts 0x1000 too much; therefore we add 0x800 to i,
+  // so if bit 11 is set, it will overflow to bit 12, and it will even out.
   uint16_t i_upper = (i + 0x800) >> 12;
   uint16_t i_lower = (i & i_mask);
 
   // load argument immediate
-  instructions[PC][0] = (a * 2 << 20) | 0x00061583; // lh a1, a(a2)
+  instructions[PC][0] = (a * 2 << 20) | 0x00061583;   // lh a1, a(a2)
   instructions[PC][1] = (i_upper << 12) | 0x000006b7; // lui a3, i_upper
   instructions[PC][2] = (i_lower << 20) | 0x00068693; // addi a3, a3, i_lower
 
   // load arguments
-  uint32_t load_a = 0x00061583;  // load *regs with unknown offset into a1
-  uint32_t load_d = 0x00061683;  // load *regs with unknown offset into a3
+  uint32_t load_a = 0x00061583; // load *regs with unknown offset into a1
+  uint32_t load_d = 0x00061683; // load *regs with unknown offset into a3
   instructions[PC][3] = (a * 2 << 20) | load_a; // lh a1, a(a2)
   instructions[PC][4] = (d * 2 << 20) | load_d; // lh a3, d(a2)
 
   // evaluate c
-  switch (c){
-    case 0:
-      instructions[PC][5] = 0x00000000; // BEQ
-    case 1:
-      instructions[PC][5] = 0x00000000; // BNE
-    case 2:
-      instructions[PC][5] = 0x00000000; // BLT
-    case 3:
-      instructions[PC][5] = 0x00000000; // BGE
-    case 4:
-      instructions[PC][5] = 0x00000000; // BLTU
-    case 5:
-      instructions[PC][5] = 0x00000000; // BGEU
+  switch (c) {
+  case 0:
+    instructions[PC][5] = 0x00000000; // BEQ
+  case 1:
+    instructions[PC][5] = 0x00000000; // BNE
+  case 2:
+    instructions[PC][5] = 0x00000000; // BLT
+  case 3:
+    instructions[PC][5] = 0x00000000; // BGE
+  case 4:
+    instructions[PC][5] = 0x00000000; // BLTU
+  case 5:
+    instructions[PC][5] = 0x00000000; // BGEU
   }
   // if c is true:
   instructions[PC][6] = 0x00000000; // jump to i (a0 ?)
-  
+
   // if c is false
   instructions[PC][6] = 0x00250513; // addi a0, a0, 2
 
@@ -339,6 +338,23 @@ uint32_t *FdAA(int a, uint16_t i, int d, uint16_t PC, int opcode) {
   // Store next PC and return
   instructions[PC][6] = (d * 2 << 7) | 0x00d61023; // sh a1, d(a2)
   instructions[PC][7] = 0x00008067;                // jalr zero, 0(ra)
+  return instructions[PC];
+}
+
+uint32_t *RISCsyscall(void *syscallptr, uint16_t PC) {
+  uint32_t addr = (uint32_t)(uintptr_t)syscallptr;
+  uint32_t i_mask = 0x00000FFF;
+  uint32_t i_upper = (addr + 0x800) >> 12;
+  uint32_t i_lower = (addr & i_mask);
+  // Increment PC
+  instructions[PC][0] = 0x00150513; // addi a0, a0, 1
+
+  instructions[PC][1] = (i_upper << 12) | 0x000006b7; // lui a3, i_upper
+  instructions[PC][2] = (i_lower << 20) | 0x00068693; // addi a3, a3, i_lower
+  instructions[PC][3] = 0x000680e7;                   // jalr ra, 0(a3)
+
+  instructions[PC][4] = 0x00008067; // jalr zero, 0(ra)
+
   return instructions[PC];
 }
 
