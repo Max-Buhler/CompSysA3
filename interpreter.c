@@ -187,7 +187,10 @@ uint32_t *dab89(int a, int b, int d, uint16_t PC, int opcode) {
 
 uint32_t *FdA(int a, uint16_t i, int d, uint16_t PC, int opcode) {
   uint16_t i_mask = 0x0FFF;
-  uint16_t i_upper = i >> 12;
+  // addi reads the 12-bit immediate as signed (two's complement), so when bit 11 of i is set it
+  // subtracts 0x1000 too much; therefore we add 0x800 to i, so if bit 11 is set, 
+  // it will overflow to bit 12, and it will even out.
+  uint16_t i_upper = (i + 0x800) >> 12;
   uint16_t i_lower = (i & i_mask);
 
   // load argument (uint16_t takes two bytes)
