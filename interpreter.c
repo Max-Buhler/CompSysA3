@@ -1,5 +1,5 @@
 #include <stdint.h>
-#define MAGIC_INSTRUCTION_SIZE_LIMIT_NUMBER_SHOUTOUT_LASSE 10
+#define MAGIC_INSTRUCTION_SIZE_LIMIT_NUMBER_SHOUTOUT_LASSE 11
 
 #if 1
 // variant for CompSys simulator compiled with CompSys cross-compiler
@@ -272,6 +272,7 @@ uint32_t *FdA89(int a, uint16_t i, int d, uint16_t PC, int opcode) {
   }
 
   instructions[PC][10] = 0x00008067; // jalr zero, 0(ra)
+  return instructions[PC];
 }
 
 uint32_t *Ecab(int a, uint16_t i, int d, uint16_t PC, int c) {
@@ -407,13 +408,13 @@ uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
   case 0xD:
     break; // nop
   case 0xE: {
-    uint16_t IR2 = Mem[PC + 1];
+    uint16_t IR2 = Mem[(uint16_t)(PC + 1)];
     simulators[PC] = (sim_func)Ecab(a, IR2, b, PC, c);
     NextPC = (*simulators[PC])(PC, Mem, Regs);
     break;
   }
   case 0xF: {
-    uint16_t IR2 = Mem[PC + 1];
+    uint16_t IR2 = Mem[(uint16_t)(PC + 1)];
     NextPC = PC + 2;
     switch (b) {
     case 0:
@@ -458,7 +459,7 @@ uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
       break;
     case 0xA:
       simulators[PC] = (sim_func)FdAA(a, IR2, d, PC, b);
-      (*simulators[PC])(PC, Mem, Regs);
+      NextPC = (*simulators[PC])(PC, Mem, Regs);
       break;
     }
   }
