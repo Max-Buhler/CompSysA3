@@ -269,9 +269,12 @@ int main() {
         uint16_t init[16];
         for (int i=0;i<16;i++) init[i]=rnd();
         init[0]=0;
+        // ld/st: the reference indexes Mem with an un-wrapped int (a+i), so a sum >= 65536
+        // reads/writes outside the array. Keep the address in range.
+        if (op >= 8 && (uint32_t)init[a] + imm > 0xFFFF) imm %= (0x10000 - init[a]);
         for (int pass=0; pass<2; pass++) {
           for (int i=0;i<16;i++) Regs[i]=RefRegs[i]=init[i];
-          for (int i=0;i<0x8000;i++) Mem[i]=RefMem[i]=(uint16_t)(i*31+7);
+          for (int i=0;i<0x10000;i++) Mem[i]=RefMem[i]=(uint16_t)(i*31+7);
           Mem[pc]=RefMem[pc]=0xF000|(d<<8)|(a<<4)|op; Mem[pc+1]=RefMem[pc+1]=imm;
           uint16_t rn = simulate_insn(pc, RefMem, RefRegs);
           uint16_t gn;
@@ -281,14 +284,14 @@ int main() {
           // next pc is always pc+2 for FdA 0..9
           int bad = (rn != (uint16_t)(pc+2)) || (gn != (uint16_t)(pc+2));
           for (int i=0;i<16;i++) if (Regs[i]!=RefRegs[i]) bad=1;
-          for (int i=0;i<0x8000;i++) if (Mem[i]!=RefMem[i]) { bad=1; break; }
+          for (int i=0;i<0x10000;i++) if (Mem[i]!=RefMem[i]) { bad=1; break; }
           ftotal++;
           if (bad && ffail++ < 3) {
             PrintString("FAIL "); PrintString(fnames[op]); PrintString(" d="); PrintInt(d); PrintString(" a="); PrintInt(a);
             PrintString(" i="); PrintInt(imm); PrintString(" pass="); PrintInt(pass);
             PrintString(" next pc got "); PrintInt(gn); PrintString(" exp "); PrintInt(rn); PrintNL();
             print_reg_diff();
-            for (int i=0;i<0x8000;i++) if (Mem[i]!=RefMem[i]) {
+            for (int i=0;i<0x10000;i++) if (Mem[i]!=RefMem[i]) {
               PrintString("  mem["); PrintInt(i); PrintString("] got "); PrintInt(Mem[i]);
               PrintString(" exp "); PrintInt(RefMem[i]); PrintNL(); break;
             }
