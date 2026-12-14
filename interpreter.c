@@ -196,11 +196,26 @@ uint32_t *FdA(int a, uint16_t i, int d, uint16_t PC, int opcode) {
   // Increment PC
   instructions[PC][1] = 0x00250513; // addi a0, a0, 2
 
+  // Load immediate into a3
+  instructions[PC][2] = (i_upper << 12) | 0x000006b7; // lui a3, i_upper
+  instructions[PC][3] = (i_lower << 20) | 0x00068693; // addi a3, a3, i_lower
+
+  // perform addtion
   switch (opcode) {
   case 0:
-    instructions[PC][2] = (i_upper << 12) | 0x000006b7; // lui a3, i_upper
-    instructions[PC][3] = (i_lower << 20) | 0x00068693; // addi a3, a3, i_lower
-    instructions[PC][4] = 0x00d585b3;                   // add a1, a1, a3
+    instructions[PC][4] = 0x00d585b3; // add a1, a1, a3
+    break;
+  case 1:
+    instructions[PC][4] = 0x40d585b3; // sub a1, a1, a3
+    break;
+  case 2:
+    instructions[PC][4] = 0x00d5f5b3; // and a1, a1, a3
+    break;
+  case 3:
+    instructions[PC][4] = 0x00d5e5b3; // or a1, a1, a3
+    break;
+  case 4:
+    instructions[PC][4] = 0x00d5c5b3; // xor a1, a1, a3
     break;
   }
 
@@ -278,21 +293,24 @@ uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
     NextPC = PC + 2;
     switch (b) {
     case 0:
-      // Regs[d] = Regs[a] + IR2;
       simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
       (*simulators[PC])(PC, Mem, Regs);
       break;
     case 1:
-      Regs[d] = Regs[a] - IR2;
+      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 2:
-      Regs[d] = Regs[a] & IR2;
+      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 3:
-      Regs[d] = Regs[a] | IR2;
+      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 4:
-      Regs[d] = Regs[a] ^ IR2;
+      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 5:
       Regs[d] = Regs[a] << IR2;
