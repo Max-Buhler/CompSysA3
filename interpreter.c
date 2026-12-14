@@ -225,272 +225,296 @@ uint32_t *FdA(int a, uint16_t i, int d, uint16_t PC, int opcode) {
   return instructions[PC];
 }
 
-uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
+uint32_t *Fda57(int a, int b, int d, uint16_t PC, int opcode) {
 
-  uint16_t IR = Mem[PC];
-  uint16_t d = 0xF & (IR >> 8);
-  uint16_t a = 0xF & (IR >> 4);
-  uint16_t b = 0xF & IR;
-  uint16_t c = d;
-  uint16_t NextPC = PC + 1;
-  switch (IR >> 12) {
-  case (0):
-    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
-    (*simulators[PC])(PC, Mem, Regs);
-    break;
-  case 1:
-    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
-    (*simulators[PC])(PC, Mem, Regs);
-    break;
-  case 2:
-    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
-    (*simulators[PC])(PC, Mem, Regs);
-    break;
-  case 3:
-    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
-    (*simulators[PC])(PC, Mem, Regs);
-    break;
-  case 4:
-    simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
-    (*simulators[PC])(PC, Mem, Regs);
-    break;
+  // load arguments (uint16_t takes two bytes)
+  instructions[PC][0] = (a * 2 << 20) | 0x00061583; // lh a1, a(a2)
+  instructions[PC][1] = (b * 2 << 20) | 0x00065683; // lhu a3, b(a2)
+
+  // Increment PC
+  instructions[PC][2] = 0x00150513; // addi a0, a0, 1
+
+  // perform addtion
+  switch (opcode) {
   case 5:
-    simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
-    (*simulators[PC])(PC, Mem, Regs);
+    instructions[PC][3] = 0x00d595b3; // sll a1, a1, a3
     break;
   case 6:
-    simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
-    (*simulators[PC])(PC, Mem, Regs);
+    instructions[PC][3] = 0x40d5d5b3; // sra a1, a1, a3
     break;
   case 7:
-    simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
-    (*simulators[PC])(PC, Mem, Regs);
+    // use lhu instead of lh
+    instructions[PC][0] = (a * 2 << 20) | 0x00065583; // lhu a1, a(a2)
+    instructions[PC][3] = 0x00d5d5b3;                 // srl a1, a1, a3
     break;
-  case 8:
-    simulators[PC] = (sim_func)dab89(a, b, d, PC, IR >> 12);
-    (*simulators[PC])(PC, Mem, Regs);
-    break;
-  case 9:
-    simulators[PC] = (sim_func)dab89(a, b, d, PC, IR >> 12);
-    (*simulators[PC])(PC, Mem, Regs);
-    break;
-  case 0xA:
-    syscall();
-  case 0xB:
-  case 0xC:
-    break;
-  case 0xD:
-    break; // nop
-  case 0xE:
-    NextPC = PC + 2;
-    if (eval_condition(c, Regs[a], Regs[b])) {
-      uint16_t IR2 = Mem[PC + 1];
-      NextPC = IR2;
-    }
-    break;
-  case 0xF: {
-    uint16_t IR2 = Mem[PC + 1];
-    NextPC = PC + 2;
-    switch (b) {
-    case 0:
-      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+  }
+
+  uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
+
+    uint16_t IR = Mem[PC];
+    uint16_t d = 0xF & (IR >> 8);
+    uint16_t a = 0xF & (IR >> 4);
+    uint16_t b = 0xF & IR;
+    uint16_t c = d;
+    uint16_t NextPC = PC + 1;
+    switch (IR >> 12) {
+    case (0):
+      simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
       (*simulators[PC])(PC, Mem, Regs);
       break;
     case 1:
-      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
       (*simulators[PC])(PC, Mem, Regs);
       break;
     case 2:
-      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
       (*simulators[PC])(PC, Mem, Regs);
       break;
     case 3:
-      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
       (*simulators[PC])(PC, Mem, Regs);
       break;
     case 4:
-      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      simulators[PC] = (sim_func)dab04(a, b, d, PC, IR >> 12);
       (*simulators[PC])(PC, Mem, Regs);
       break;
     case 5:
-      Regs[d] = Regs[a] << IR2;
+      simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 6:
-      Regs[d] = ((int16_t)Regs[a]) >> IR2;
+      simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 7:
-      Regs[d] = Regs[a] >> IR2;
+      simulators[PC] = (sim_func)dab57(a, b, d, PC, IR >> 12);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 8:
-      Regs[d] = Mem[Regs[a] + IR2];
+      simulators[PC] = (sim_func)dab89(a, b, d, PC, IR >> 12);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 9:
-      Mem[Regs[a] + IR2] = Regs[d];
+      simulators[PC] = (sim_func)dab89(a, b, d, PC, IR >> 12);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 0xA:
-      if (d)
-        Regs[d] = NextPC;
-      NextPC = Regs[a] + IR2;
+      syscall();
+    case 0xB:
+    case 0xC:
       break;
-    }
-  }
-  }
-  Regs[0] = 0; // r0 is always zero!
-  return NextPC;
-}
-// Called one insn at a time to simulate it.
-uint16_t simulate_insn(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
-
-  uint16_t IR = Mem[PC];
-  int d = 0xF & (IR >> 8);
-  int a = 0xF & (IR >> 4);
-  int b = 0xF & IR;
-  int c = d;
-  uint16_t NextPC = PC + 1;
-  switch (IR >> 12) {
-  case 0:
-    Regs[d] = Regs[a] + Regs[b];
-    break;
-  case 1:
-    Regs[d] = Regs[a] - Regs[b];
-    break;
-  case 2:
-    Regs[d] = Regs[a] & Regs[b];
-    break;
-  case 3:
-    Regs[d] = Regs[a] | Regs[b];
-    break;
-  case 4:
-    Regs[d] = Regs[a] ^ Regs[b];
-    break;
-  case 5:
-    Regs[d] = Regs[a] << Regs[b];
-    break;
-  case 6:
-    Regs[d] = ((int16_t)Regs[a]) >> Regs[b];
-    break;
-    ;
-  case 7:
-    Regs[d] = Regs[a] >> Regs[b];
-    break;
-  case 8:
-    Regs[d] = Mem[Regs[a] + Regs[b]];
-    break;
-  case 9:
-    Mem[Regs[a] + Regs[b]] = Regs[d];
-    break;
-  case 0xA:
-    syscall();
-  case 0xB:
-  case 0xC:
-    break;
-  case 0xD:
-    break; // nop
-  case 0xE:
-    NextPC = PC + 2;
-    if (eval_condition(c, Regs[a], Regs[b])) {
+    case 0xD:
+      break; // nop
+    case 0xE:
+      NextPC = PC + 2;
+      if (eval_condition(c, Regs[a], Regs[b])) {
+        uint16_t IR2 = Mem[PC + 1];
+        NextPC = IR2;
+      }
+      break;
+    case 0xF: {
       uint16_t IR2 = Mem[PC + 1];
-      NextPC = IR2;
+      NextPC = PC + 2;
+      switch (b) {
+      case 0:
+        simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+        (*simulators[PC])(PC, Mem, Regs);
+        break;
+      case 1:
+        simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+        (*simulators[PC])(PC, Mem, Regs);
+        break;
+      case 2:
+        simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+        (*simulators[PC])(PC, Mem, Regs);
+        break;
+      case 3:
+        simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+        (*simulators[PC])(PC, Mem, Regs);
+        break;
+      case 4:
+        simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+        (*simulators[PC])(PC, Mem, Regs);
+        break;
+      case 5:
+        Regs[d] = Regs[a] << IR2;
+        break;
+      case 6:
+        Regs[d] = ((int16_t)Regs[a]) >> IR2;
+        break;
+      case 7:
+        Regs[d] = Regs[a] >> IR2;
+        break;
+      case 8:
+        Regs[d] = Mem[Regs[a] + IR2];
+        break;
+      case 9:
+        Mem[Regs[a] + IR2] = Regs[d];
+        break;
+      case 0xA:
+        if (d)
+          Regs[d] = NextPC;
+        NextPC = Regs[a] + IR2;
+        break;
+      }
     }
-    break;
-  case 0xF: {
-    uint16_t IR2 = Mem[PC + 1];
-    NextPC = PC + 2;
-    switch (b) {
+    }
+    Regs[0] = 0; // r0 is always zero!
+    return NextPC;
+  }
+  // Called one insn at a time to simulate it.
+  uint16_t simulate_insn(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
+
+    uint16_t IR = Mem[PC];
+    int d = 0xF & (IR >> 8);
+    int a = 0xF & (IR >> 4);
+    int b = 0xF & IR;
+    int c = d;
+    uint16_t NextPC = PC + 1;
+    switch (IR >> 12) {
     case 0:
-      Regs[d] = Regs[a] + IR2;
+      Regs[d] = Regs[a] + Regs[b];
       break;
     case 1:
-      Regs[d] = Regs[a] - IR2;
+      Regs[d] = Regs[a] - Regs[b];
       break;
     case 2:
-      Regs[d] = Regs[a] & IR2;
+      Regs[d] = Regs[a] & Regs[b];
       break;
     case 3:
-      Regs[d] = Regs[a] | IR2;
+      Regs[d] = Regs[a] | Regs[b];
       break;
     case 4:
-      Regs[d] = Regs[a] ^ IR2;
+      Regs[d] = Regs[a] ^ Regs[b];
       break;
     case 5:
-      Regs[d] = Regs[a] << IR2;
+      Regs[d] = Regs[a] << Regs[b];
       break;
     case 6:
-      Regs[d] = ((int16_t)Regs[a]) >> IR2;
+      Regs[d] = ((int16_t)Regs[a]) >> Regs[b];
       break;
+      ;
     case 7:
-      Regs[d] = Regs[a] >> IR2;
+      Regs[d] = Regs[a] >> Regs[b];
       break;
     case 8:
-      Regs[d] = Mem[Regs[a] + IR2];
+      Regs[d] = Mem[Regs[a] + Regs[b]];
       break;
     case 9:
-      Mem[Regs[a] + IR2] = Regs[d];
+      Mem[Regs[a] + Regs[b]] = Regs[d];
       break;
     case 0xA:
-      if (d)
-        Regs[d] = NextPC;
-      NextPC = Regs[a] + IR2;
+      syscall();
+    case 0xB:
+    case 0xC:
+      break;
+    case 0xD:
+      break; // nop
+    case 0xE:
+      NextPC = PC + 2;
+      if (eval_condition(c, Regs[a], Regs[b])) {
+        uint16_t IR2 = Mem[PC + 1];
+        NextPC = IR2;
+      }
+      break;
+    case 0xF: {
+      uint16_t IR2 = Mem[PC + 1];
+      NextPC = PC + 2;
+      switch (b) {
+      case 0:
+        Regs[d] = Regs[a] + IR2;
+        break;
+      case 1:
+        Regs[d] = Regs[a] - IR2;
+        break;
+      case 2:
+        Regs[d] = Regs[a] & IR2;
+        break;
+      case 3:
+        Regs[d] = Regs[a] | IR2;
+        break;
+      case 4:
+        Regs[d] = Regs[a] ^ IR2;
+        break;
+      case 5:
+        Regs[d] = Regs[a] << IR2;
+        break;
+      case 6:
+        Regs[d] = ((int16_t)Regs[a]) >> IR2;
+        break;
+      case 7:
+        Regs[d] = Regs[a] >> IR2;
+        break;
+      case 8:
+        Regs[d] = Mem[Regs[a] + IR2];
+        break;
+      case 9:
+        Mem[Regs[a] + IR2] = Regs[d];
+        break;
+      case 0xA:
+        if (d)
+          Regs[d] = NextPC;
+        NextPC = Regs[a] + IR2;
+        break;
+      }
+    }
+    }
+    Regs[0] = 0; // r0 is always zero!
+    return NextPC;
+  }
+
+  // little helper function for conditional jumps
+  int eval_condition(int condition, uint16_t x, uint16_t y) {
+    switch (condition) {
+    case 0:
+      return x == y;
+    case 1:
+      return x != y;
+    case 2:
+      return (int16_t)x < (int16_t)y;
+    case 3:
+      return (int16_t)x >= (int16_t)y;
+    case 4:
+      return x < y;
+    case 5:
+      return x >= y;
+    }
+    return 0;
+  }
+
+  // Simulator main loop
+
+  int initialization_limit = 0;
+  void simulate(uint16_t *Mem, uint16_t *Regs) {
+    uint16_t PC = 0;
+    do {
+      // initialize any needed part of the 'simulators' table
+      while (initialization_limit <= PC) {
+        simulators[initialization_limit++] = &translator;
+      }
+      PC = (*simulators[PC])(PC, Mem, Regs);
+      // PrintInt(PC);
+      // PrintNL();
+    } while (PC); // jumping to 0 terminates...
+  }
+
+  //-------- Syscalls ------------
+
+  void syscall() {
+    switch (Regs[7]) {
+    case 12:
+      PrintNL();
+      break;
+    case 11:
+      PrintInt(Regs[2]);
+      break;
+    case 10:
+      PrintString("Exit called\n");
+      Exit();
+      break;
+    default:
+      PrintString("Unknown syscall\n");
+      Exit();
       break;
     }
   }
-  }
-  Regs[0] = 0; // r0 is always zero!
-  return NextPC;
-}
-
-// little helper function for conditional jumps
-int eval_condition(int condition, uint16_t x, uint16_t y) {
-  switch (condition) {
-  case 0:
-    return x == y;
-  case 1:
-    return x != y;
-  case 2:
-    return (int16_t)x < (int16_t)y;
-  case 3:
-    return (int16_t)x >= (int16_t)y;
-  case 4:
-    return x < y;
-  case 5:
-    return x >= y;
-  }
-  return 0;
-}
-
-// Simulator main loop
-
-int initialization_limit = 0;
-void simulate(uint16_t *Mem, uint16_t *Regs) {
-  uint16_t PC = 0;
-  do {
-    // initialize any needed part of the 'simulators' table
-    while (initialization_limit <= PC) {
-      simulators[initialization_limit++] = &translator;
-    }
-    PC = (*simulators[PC])(PC, Mem, Regs);
-    // PrintInt(PC);
-    // PrintNL();
-  } while (PC); // jumping to 0 terminates...
-}
-
-//-------- Syscalls ------------
-
-void syscall() {
-  switch (Regs[7]) {
-  case 12:
-    PrintNL();
-    break;
-  case 11:
-    PrintInt(Regs[2]);
-    break;
-  case 10:
-    PrintString("Exit called\n");
-    Exit();
-    break;
-  default:
-    PrintString("Unknown syscall\n");
-    Exit();
-    break;
-  }
-}
