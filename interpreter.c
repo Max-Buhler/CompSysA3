@@ -298,6 +298,7 @@ uint32_t *Ecab(int a, uint16_t i, int d, uint16_t PC, int c) {
     case 3: instructions[PC][2] = 0x00D5D663; break; // bge
     case 4: instructions[PC][2] = 0x00D5E663; break; // bltu
     case 5: instructions[PC][2] = 0x00D5F663; break; // bgeu
+    default: instructions[PC][2] = 0x00000013; break; // no-operation (nop)
   }
   
   // only if c is false, otherwise skipped with +12:
@@ -389,56 +390,59 @@ uint16_t translator(uint16_t PC, uint16_t *Mem, uint16_t *Regs) {
     break;
   case 0xD:
     break; // nop
-  case 0xE:
-    NextPC = PC + 2;
-    if (eval_condition(c, Regs[a], Regs[b])) {
-      uint16_t IR2 = Mem[PC + 1];
-      NextPC = IR2;
-    }
+  case 0xE: {
+    uint16_t IR2 = Mem[PC + 1];
+    simulators[PC] = (sim_func)Ecab(a, IR2, b, PC, c);
+    NextPC = (*simulators[PC])(PC, Mem, Regs);
     break;
+  }
   case 0xF: {
     uint16_t IR2 = Mem[PC + 1];
     NextPC = PC + 2;
     switch (b) {
     case 0:
-      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      simulators[PC] = (sim_func)FdA07(a, IR2, d, PC, b);
       (*simulators[PC])(PC, Mem, Regs);
       break;
     case 1:
-      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      simulators[PC] = (sim_func)FdA07(a, IR2, d, PC, b);
       (*simulators[PC])(PC, Mem, Regs);
       break;
     case 2:
-      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      simulators[PC] = (sim_func)FdA07(a, IR2, d, PC, b);
       (*simulators[PC])(PC, Mem, Regs);
       break;
     case 3:
-      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      simulators[PC] = (sim_func)FdA07(a, IR2, d, PC, b);
       (*simulators[PC])(PC, Mem, Regs);
       break;
     case 4:
-      simulators[PC] = (sim_func)FdA(a, IR2, d, PC, b);
+      simulators[PC] = (sim_func)FdA07(a, IR2, d, PC, b);
       (*simulators[PC])(PC, Mem, Regs);
       break;
     case 5:
-      Regs[d] = Regs[a] << IR2;
+      simulators[PC] = (sim_func)FdA07(a, IR2, d, PC, b);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 6:
-      Regs[d] = ((int16_t)Regs[a]) >> IR2;
+      simulators[PC] = (sim_func)FdA07(a, IR2, d, PC, b);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 7:
-      Regs[d] = Regs[a] >> IR2;
+      simulators[PC] = (sim_func)FdA07(a, IR2, d, PC, b);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 8:
-      Regs[d] = Mem[Regs[a] + IR2];
+      simulators[PC] = (sim_func)FdA89(a, IR2, d, PC, b);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 9:
-      Mem[Regs[a] + IR2] = Regs[d];
+      simulators[PC] = (sim_func)FdA89(a, IR2, d, PC, b);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     case 0xA:
-      if (d)
-        Regs[d] = NextPC;
-      NextPC = Regs[a] + IR2;
+      simulators[PC] = (sim_func)FdAA(a, IR2, d, PC, b);
+      (*simulators[PC])(PC, Mem, Regs);
       break;
     }
   }
