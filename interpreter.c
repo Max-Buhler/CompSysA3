@@ -185,9 +185,9 @@ uint32_t *dab89(int a, int b, int d, uint16_t PC, int opcode) {
 
 uint32_t *FdA07(int a, uint16_t i, int d, uint16_t PC, int opcode) {
   uint16_t i_mask = 0x0FFF;
-  // addi reads the 12-bit immediate as signed (two's complement), so when bit 11 of i is set it
-  // subtracts 0x1000 too much; therefore we add 0x800 to i, so if bit 11 is set, 
-  // it will overflow to bit 12, and it will even out.
+  // addi reads the 12-bit immediate as signed (two's complement), so when bit
+  // 11 of i is set it subtracts 0x1000 too much; therefore we add 0x800 to i,
+  // so if bit 11 is set, it will overflow to bit 12, and it will even out.
   uint16_t i_upper = (i + 0x800) >> 12;
   uint16_t i_lower = (i & i_mask);
 
@@ -318,6 +318,27 @@ uint32_t *Ecab(int a, uint16_t i, int d, uint16_t PC, int c) {
   // return
   instructions[PC][7] = 0x00008067; // jalr zero, 0(ra)
 
+  return instructions[PC];
+}
+
+uint32_t *FdAA(int a, uint16_t i, int d, uint16_t PC, int opcode) {
+  uint16_t i_mask = 0x0FFF;
+  uint16_t i_upper = (i + 0x800) >> 12;
+  uint16_t i_lower = (i & i_mask);
+
+  // load argument (uint16_t takes two bytes)
+  instructions[PC][0] = (a * 2 << 20) | 0x00061583; // lh a1, a(a2)
+
+  instructions[PC][1] = (i_upper << 12) | 0x000006b7; // lui a3, i_upper
+  instructions[PC][2] = (i_lower << 20) | 0x00068693; // addi a3, a3, i_lower
+
+  // calculate value of NextPC
+  instructions[PC][3] = 0x00d585b3; // add a1, a1, a3
+  instructions[PC][4] = 0x00250693; //  addi a3, a0, 2
+  instructions[PC][5] = 0x00058513; //  addi a0, a1, 0
+  // Store next PC and return
+  instructions[PC][6] = (d * 2 << 7) | 0x00d61023; // sh a1, d(a2)
+  instructions[PC][7] = 0x00008067;                // jalr zero, 0(ra)
   return instructions[PC];
 }
 
