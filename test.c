@@ -253,43 +253,47 @@ int main() {
     }
     PrintString(names[op]); PrintString(fails[op]?": FAIL ":": ok   "); PrintInt(total[op]-fails[op]); PrintString("/"); PrintInt(total[op]); PrintNL();
   }
-  // ---- FdA: Fda0iiii  (add d,a,i) ----
+  // ---- FdA: Fda0iiii .. Fda9iiii  (add sub and or xor sl asr lsr ld st with immediate) ----
   if (RUN_FDA) {
-    static const uint16_t edge[] = {0,1,0x7FF,0x800,0x801,0xFFF,0x1000,0x1800,0x7FFF,0x8000,0x8800,0xF800,0xFFFF};
+    static const uint16_t edge[] = {0,1,2,0x7FF,0x800,0x801,0xFFF,0x1000,0x1800,0x7FFF,0x8000,0x8800,0xF800,0xFFFF};
+    static const char *fnames[10] = {"FdA add","FdA sub","FdA and","FdA or","FdA xor","FdA sl","FdA asr","FdA lsr","FdA ld","FdA st"};
     int nedge = sizeof(edge)/sizeof(edge[0]);
-    int ftotal = 0, ffail = 0;
-    for (int n = 0; n < 600; n++) {
-      int d=rnd()%16, a=rnd()%16;
-      if (n < 16) d = a = n;
-      uint16_t imm = (n < 16*nedge) ? edge[n % nedge] : rnd();
-      int pc = 1000 + 2*n;
-      uint16_t init[16];
-      for (int i=0;i<16;i++) init[i]=rnd();
-      init[0]=0;
-      for (int pass=0; pass<2; pass++) {
-        for (int i=0;i<16;i++) Regs[i]=RefRegs[i]=init[i];
-        for (int i=0;i<0x8000;i++) Mem[i]=RefMem[i]=(uint16_t)(i*31+7);
-        Mem[pc]=RefMem[pc]=0xF000|(d<<8)|(a<<4)|0; Mem[pc+1]=RefMem[pc+1]=imm;
-        uint16_t rn = simulate_insn(pc, RefMem, RefRegs);
-        uint16_t gn;
-        if (pass==0) { simulators[pc]=&translator; gn = translator(pc, Mem, Regs); }
-        else gn = (*simulators[pc])(pc, Mem, Regs);
-        // cached FdA code returns a0 = pc+2 like the translator's NextPC
-        if (pass==1) rn = pc+2;
-        Regs[0]=0;
-        int bad = (pass==0 && rn!=gn) || (pass==1 && gn!=pc+2);
-        for (int i=0;i<16;i++) if (Regs[i]!=RefRegs[i]) bad=1;
-        for (int i=0;i<0x8000;i++) if (Mem[i]!=RefMem[i]) { bad=1; break; }
-        ftotal++;
-        if (bad && ffail++ < 3) {
-          PrintString("FAIL FdA add d="); PrintInt(d); PrintString(" a="); PrintInt(a);
-          PrintString(" i="); PrintInt(imm); PrintString(" pass="); PrintInt(pass); PrintNL();
-          for (int i=0;i<16;i++) if (Regs[i]!=RefRegs[i]) { PrintString("  r"); PrintInt(i); PrintString(" got "); PrintInt(Regs[i]); PrintString(" exp "); PrintInt(RefRegs[i]); PrintNL(); }
+    for (int op = 0; op < 10; op++) {
+      int ftotal = 0, ffail = 0;
+      for (int n = 0; n < 600; n++) {
+        int d=rnd()%16, a=rnd()%16;
+        if (n < 16) d = a = n;
+        uint16_t imm = (n < 16*nedge) ? edge[n % nedge] : rnd();
+        if (op == 5 || op == 6 || op == 7) { if (n % 2) imm &= 0x1F; }  // exercise realistic shift amounts too
+        int pc = 1000 + 2*n;
+        uint16_t init[16];
+        for (int i=0;i<16;i++) init[i]=rnd();
+        init[0]=0;
+        for (int pass=0; pass<2; pass++) {
+          for (int i=0;i<16;i++) Regs[i]=RefRegs[i]=init[i];
+          for (int i=0;i<0x8000;i++) Mem[i]=RefMem[i]=(uint16_t)(i*31+7);
+          Mem[pc]=RefMem[pc]=0xF000|(d<<8)|(a<<4)|op; Mem[pc+1]=RefMem[pc+1]=imm;
+          uint16_t rn = simulate_insn(pc, RefMem, RefRegs);
+          uint16_t gn;
+          if (pass==0) { simulators[pc]=&translator; gn = translator(pc, Mem, Regs); }
+          else gn = (*simulators[pc])(pc, Mem, Regs);
+          Regs[0]=0;
+          // next pc is always pc+2 for FdA 0..9
+          int bad = (rn != (uint16_t)(pc+2)) || (gn != (uint16_t)(pc+2));
+          for (int i=0;i<16;i++) if (Regs[i]!=RefRegs[i]) bad=1;
+          for (int i=0;i<0x8000;i++) if (Mem[i]!=RefMem[i]) { bad=1; break; }
+          ftotal++;
+          if (bad && ffail++ < 3) {
+            PrintString("FAIL "); PrintString(fnames[op]); PrintString(" d="); PrintInt(d); PrintString(" a="); PrintInt(a);
+            PrintString(" i="); PrintInt(imm); PrintString(" pass="); PrintInt(pass);
+            PrintString(" next pc got "); PrintInt(gn); PrintString(" exp "); PrintInt(rn); PrintNL();
+            print_reg_diff();
+          }
         }
       }
+      report(fnames[op], ffail, ftotal);
+      fails[0] += ffail;
     }
-    PrintString("FdA add: "); PrintString(ffail?"FAIL ":"ok   "); PrintInt(ftotal-ffail); PrintString("/"); PrintInt(ftotal); PrintNL();
-    fails[0] += ffail;
   }
 
   if (RUN_ECAB) test_ecab();
